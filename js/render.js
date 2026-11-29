@@ -1,7 +1,7 @@
 // Canvas renderer: pixel-art background, terrain, units, effects and HUD.
 // Purely visual - it reads game state and reacts to game events.
 
-import { W, H, THEMES, WEAPONS, WEAPON_BY_ID } from './config.js';
+import { W, H, AIM_RANGE, THEMES, WEAPONS, WEAPON_BY_ID } from './config.js';
 import { drawText, drawTextCentered, textWidth } from './font.js';
 import { makeRng } from './rng.js';
 
@@ -425,6 +425,7 @@ export class Renderer {
     for (const u of g.units) if (u.alive) this.drawUnit(ctx, u, u === active);
 
     if (view.trajectory && active) this.drawTrajectory(ctx, g, active);
+    if (view.aim && active) this.drawAimGuide(ctx, active, view.aim);
     if (view.debug) this.drawAIPlan(ctx, g);
 
     // Magma
@@ -517,7 +518,7 @@ export class Renderer {
     ctx.globalAlpha = 1;
 
     if (g.phase === 'roundOver' || g.phase === 'gameOver') this.drawStandings(ctx, g, view);
-    if (view.help) this.drawHelp(ctx);
+    if (view.help) this.drawHelp(ctx, view.touch);
     if (view.debug) this.drawDebug(ctx, view.debugLines || []);
     if (this.crt) this.crtPass(ctx);
   }
@@ -566,6 +567,20 @@ export class Renderer {
       ctx.fillRect(Math.round(hit.x) - 2, Math.round(hit.y), 5, 1);
       ctx.fillRect(Math.round(hit.x), Math.round(hit.y) - 2, 1, 5);
     }
+  }
+
+  // Dotted line from the unit towards the aiming finger; its length is the power.
+  drawAimGuide(ctx, u, aim) {
+    const px = u.x, py = u.y - u.def.pivotY, rad = u.angle * Math.PI / 180;
+    const len = u.power / 100 * AIM_RANGE;
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    for (let d = u.def.barrel + 4; d <= len; d += 5) {
+      ctx.fillRect(Math.round(px + Math.cos(rad) * d), Math.round(py - Math.sin(rad) * d), 1, 1);
+    }
+    ctx.fillStyle = '#ffd24a';
+    const ex = Math.round(px + Math.cos(rad) * len), ey = Math.round(py - Math.sin(rad) * len);
+    ctx.fillRect(ex - 2, ey, 5, 1);
+    ctx.fillRect(ex, ey - 2, 1, 5);
   }
 
   drawAIPlan(ctx, g) {
@@ -667,13 +682,23 @@ export class Renderer {
       drawText(ctx, String(Math.round(p.damage)), cols[3], ry, '#ffffff');
     });
     if (Math.floor(this.time * 2) % 2 === 0) {
-      const msg = view.autoContinue ? 'PLEASE WAIT...' : final ? 'PRESS SPACE FOR MENU' : 'PRESS SPACE FOR NEXT ROUND';
+      const key = view.touch ? 'TAP' : 'PRESS SPACE';
+      const msg = view.autoContinue ? 'PLEASE WAIT...' : final ? `${key} FOR MENU` : `${key} FOR NEXT ROUND`;
       drawTextCentered(ctx, msg, W / 2, y + h - 12, '#ffd24a');
     }
   }
 
-  drawHelp(ctx) {
-    const lines = [
+  drawHelp(ctx, touch) {
+    const lines = touch ? [
+      ['DRAG ON SCREEN', 'AIM: DIRECTION = ANGLE'],
+      ['', 'DISTANCE FROM UNIT = POWER'],
+      ['ANGLE / POWER', 'FINE ADJUST (HOLD)'],
+      ['FIRE', 'FIRE'],
+      ['DRIVE', 'MOVE A ROVER (USES FUEL)'],
+      ['UNIT / TAP UNIT', 'SWITCH TO ANOTHER UNIT'],
+      ['WEAPON', 'CHOOSE WEAPON'],
+      ['II', 'PAUSE, SOUND, GRAPHICS, QUIT'],
+    ] : [
       ['LEFT / RIGHT', 'AIM (HOLD SHIFT = FINE)'],
       ['UP / DOWN', 'POWER'],
       ['SPACE / ENTER', 'FIRE'],

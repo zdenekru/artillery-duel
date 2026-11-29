@@ -11,6 +11,7 @@ export const GRAVITY = 220;          // px / s^2
 export const MAX_SPEED = 440;        // muzzle speed at 100% power, px / s
 export const MAX_TURNS_PER_ROUND = 150;
 export const SETTLE_STEPS = 3;       // dirt falling speed (px per tick)
+export const AIM_RANGE = 150;        // touch aiming: finger distance (px) for 100% power
 
 export const PLAYER_COLORS = [
   { id: 'red', name: 'Red', hex: '#e8483f' },

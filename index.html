@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07070d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Artillery Duel</title>
 <meta name="description" content="Turn-based artillery game in your browser: 2-4 players, hot-seat or vs CPU, destructible terrain, pixel art or green CRT graphics.">
 <link rel="stylesheet" href="style.css">
@@ -13,7 +17,35 @@
     <canvas id="screen" width="640" height="360" aria-label="Artillery Duel game screen"></canvas>
     <div class="crt-glass" aria-hidden="true"></div>
   </div>
-</div>
+  <div id="touch" class="touch-bar" hidden>
+    <p class="rotate-hint">Turn your phone sideways for a bigger view</p>
+    <div class="tgroup"><span>Drive</span>
+      <button type="button" data-hold="KeyA" aria-label="Drive left">&#9664;&#xFE0E;</button>
+      <button type="button" data-hold="KeyD" aria-label="Drive right">&#9654;&#xFE0E;</button>
+    </div>
+    <div class="tgroup"><span>Angle</span>
+      <button type="button" data-hold="ArrowLeft" aria-label="Aim left">&#8630;&#xFE0E;</button>
+      <button type="button" data-hold="ArrowRight" aria-label="Aim right">&#8631;&#xFE0E;</button>
+    </div>
+    <div class="tgroup"><span>Power</span>
+      <button type="button" data-hold="ArrowDown" aria-label="Less power">&minus;</button>
+      <button type="button" data-hold="ArrowUp" aria-label="More power">+</button>
+    </div>
+    <div class="tgroup"><span>Weapon</span>
+      <button type="button" data-press="KeyQ" aria-label="Previous weapon">&#9664;&#xFE0E;</button>
+      <button type="button" data-press="KeyE" aria-label="Next weapon">&#9654;&#xFE0E;</button>
+    </div>
+    <div class="tgroup"><span>Unit</span>
+      <button type="button" data-press="Tab" aria-label="Next unit">&#8644;&#xFE0E;</button>
+    </div>
+    <div class="tgroup"><span>&nbsp;</span>
+      <button type="button" class="fire" data-press="Space">Fire</button>
+    </div>
+    <div class="tgroup"><span>&nbsp;</span>
+      <button type="button" data-press="Escape" aria-label="Pause">II</button>
+      <button type="button" id="fs-btn" aria-label="Full screen">Full</button>
+    </div>
+  </div>
 
 <div id="menu" class="overlay" hidden></div>
 

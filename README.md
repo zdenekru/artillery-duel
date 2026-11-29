@@ -34,6 +34,7 @@ The test page can also be opened in any browser:
 | `?demo=1`      | Start a 4-CPU game immediately |
 | `?warp=60`     | With `?demo=1`: fast-forward 60 s of game time |
 | `?speed=4`     | Run the simulation faster |
+| `?touch=1`     | Force the phone touch controls on a desktop browser |
 
 `F3` toggles the overlay without cheats. In the browser console,
 `ArtilleryDuel.game` is the live game object.

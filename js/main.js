@@ -16,6 +16,8 @@ import { SoundFX } from './audio.js';
 import { Input } from './input.js';
 import { Menu } from './menu.js';
 import { seedFromString } from './rng.js';
+import { TouchControls } from './touch.js';
+import { track, trackOnce, gameMode } from './analytics.js';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug') && params.get('debug') !== '0';
@@ -45,7 +47,9 @@ const S = {
 // ------------------------------------------------------------------ layout
 
 function resize() {
-  const sw = innerWidth, sh = innerHeight;
+  const app = $('app'), cs = getComputedStyle(app), bar = $('touch');
+  const sw = app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const sh = app.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - (bar.hidden ? 0 : bar.offsetHeight);
   let s = Math.min(sw / W, sh / H);
   if (s >= 2) s = Math.floor(s * 2) / 2;   // crisp-ish scaling on big screens
   canvas.style.width = `${Math.floor(W * s)}px`;
@@ -53,6 +57,18 @@ function resize() {
 }
 addEventListener('resize', resize);
 resize();
+
+const isHumanTurn = g => !!g && g.phase === 'aim' && g.currentPlayer.control === 'human';
+
+const touch = new TouchControls({
+  bar: $('touch'),
+  canvas,
+  input,
+  sfx,
+  getGame: () => S.game,
+  canAim: () => S.mode === 'play' && !S.paused && !S.help && $('error').hidden && isHumanTurn(S.game),
+  onLayout: resize,
+});
 
 // ------------------------------------------------------------------ games
 
@@ -73,9 +89,12 @@ function startGame(settings) {
   S.autoT = 0;
   menu.hide();
   $('pause').hidden = true;
+  track(`game-start/${gameMode(settings.players)}`);
+  track(`game-players/${settings.players.filter(p => p.control !== 'off').length}`);
+  trackOnce(`device/${touch.active ? 'touch' : 'mouse'}`);
   document.activeElement?.blur?.();
   input.clear();
-  renderer.banner('PRESS H FOR HELP', '#9a9ab8', 3.5, 1);
+  renderer.banner(touch.active ? 'DRAG ON THE SCREEN TO AIM' : 'PRESS H FOR HELP', '#9a9ab8', 3.5, 1);
 }
 
 function startAttract() {
@@ -189,7 +208,8 @@ canvas.addEventListener('pointerdown', () => {
   sfx.ensure();
   const g = S.game;
   if (S.mode !== 'play' || S.paused || !g) return;
-  if (g.phase === 'roundOver') g.continueRound();
+  if (S.help) S.help = false;
+  else if (g.phase === 'roundOver') g.continueRound();
   else if (g.phase === 'gameOver') quitToMenu();
 });
 
@@ -276,7 +296,11 @@ function tick(dt) {
   g.update(dt);
   for (const e of g.drainEvents()) {
     renderer.handleEvent(e);
-    if (S.mode === 'play') sfx.onEvent(e);
+    if (S.mode === 'play') {
+      sfx.onEvent(e);
+      if (e.type === 'roundOver') track('round-end');
+      if (e.type === 'gameOver') track(`game-end/${gameMode(g.settings.players)}`);
+    }
   }
   renderer.update(dt);
 
@@ -321,12 +345,15 @@ function frame(now) {
       if (steps >= 40) acc = 0;
     }
     const g = S.game;
+    touch.update(touch.active && S.mode === 'play', !isHumanTurn(g) || S.paused);
     renderer.draw({
       hud: S.mode === 'play',
       help: S.help && S.mode === 'play',
       debug: S.debug,
       debugLines: S.debug ? debugLines() : null,
       trajectory: S.trajectory && DEBUG,
+      touch: touch.active,
+      aim: touch.aim,
       autoContinue: !!g && (S.mode === 'menu' || !g.hasHumans) && g.phase !== 'gameOver',
     });
   } catch (err) {
@@ -342,7 +369,7 @@ function frame(now) {
 // ------------------------------------------------------------------ boot
 
 $('version').textContent = `v${VERSION}`;
-window.ArtilleryDuel = { S, renderer, startGame, buildReport, get game() { return S.game; } };
+window.ArtilleryDuel = { S, renderer, touch, startGame, buildReport, get game() { return S.game; } };
 
 if (params.has('demo')) {
   menu.quick('watch');

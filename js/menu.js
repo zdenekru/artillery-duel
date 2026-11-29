@@ -166,12 +166,13 @@ export class Menu {
     const kt = el('table', { class: 'keys' });
     for (const [k, v] of keys) kt.append(el('tr', {}, el('td', {}, el('kbd', { text: k })), el('td', { text: v })));
     how.append(kt);
+    how.append(el('p', { text: 'On a phone or tablet: drag on the game screen to aim (direction = angle, distance from your unit = power), then tap FIRE. The buttons below the screen fine-tune angle and power, drive, switch unit and weapon. Tap one of your units to select it.' }));
     const wl = el('table', { class: 'keys' });
     WEAPONS.forEach((w, i) => wl.append(el('tr', {}, el('td', { text: `${i + 1}. ${w.name}` }), el('td', { text: w.desc }))));
     how.append(el('h3', { text: 'Weapons' }), wl);
     form.append(how);
 
-    form.append(el('p', { class: 'foot', text: 'Playtesters: if something breaks, press P → "Bug report" and send the text. Add ?debug=1 to the address for debug tools.' }));
+    form.append(el('p', { class: 'foot', text: 'Playtesters: if something breaks, press P (or the II button on phones) → "Bug report" and send the text. Add ?debug=1 to the address for debug tools.' }));
 
     form.addEventListener('submit', e => {
       e.preventDefault();
