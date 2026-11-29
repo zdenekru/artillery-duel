@@ -4,23 +4,27 @@ A turn-based pixel-art artillery game for 2–4 players (hot-seat and/or CPU
 opponents). Plain HTML5 Canvas + JavaScript modules, no build step, no
 external assets. Graphics and sounds are generated in code.
 
-This folder is deployed with the site but is **unlisted**: nothing links to it,
-it is excluded from the sitemap, carries `noindex`, and is skipped by the blog's
-offline (PWA) cache. Anyone with the URL can still open it:
-`https://zdenekru.github.io/games/artillery-duel/`
+**Play:** <https://zdenekru.github.io/artillery-duel/>
+
+Deployed with GitHub Pages straight from the `main` branch (no build step;
+`.nojekyll` makes Pages serve the files as they are). The page carries
+`noindex` while the game is in playtesting.
+
+Two graphics modes: *Pixel art* and *War Games* (green monochrome CRT). Switch
+in the menu, with `G` in game, or with `?style=crt` / `?style=pixel`.
 
 ## Play / test locally
 
 ES modules do not load from `file://`, so use a local web server:
 
 ```bash
-bash tools/game-serve.sh          # then open http://127.0.0.1:8000/games/artillery-duel/
-bash tools/game-test.sh           # headless logic tests (needs Chromium or Chrome)
+bash tools/serve.sh               # then open http://127.0.0.1:8000/
+bash tools/test.sh                # headless logic tests (needs Chromium or Chrome)
 ```
 
 The test page can also be opened in any browser:
-`http://127.0.0.1:8000/games/artillery-duel/tests/` (the tests folder is not
-deployed).
+`http://127.0.0.1:8000/tests/` (also online at
+<https://zdenekru.github.io/artillery-duel/tests/>).
 
 ## Debugging
 
@@ -54,3 +58,8 @@ pop up an error dialog with the same report.
 | `js/menu.js`    | Setup screen |
 | `js/main.js`    | Main loop, input, pause, bug reports |
 | `tests/`        | Headless logic tests |
+| `tools/`        | Local server and test runner scripts |
+
+## License
+
+MIT, see [LICENSE](LICENSE).

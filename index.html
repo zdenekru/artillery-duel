@@ -9,7 +9,10 @@
 </head>
 <body>
 <div id="app">
-  <canvas id="screen" width="640" height="360" aria-label="Artillery Duel game screen"></canvas>
+  <div id="screen-wrap">
+    <canvas id="screen" width="640" height="360" aria-label="Artillery Duel game screen"></canvas>
+    <div class="crt-glass" aria-hidden="true"></div>
+  </div>
 </div>
 
 <div id="menu" class="overlay" hidden></div>
@@ -22,6 +25,7 @@
       <button id="resume-btn" type="button">Resume</button>
       <button id="help-btn" type="button">Controls</button>
       <button id="mute-btn" type="button">Sound: on</button>
+      <button id="style-btn" type="button">Graphics: Pixel art</button>
       <button id="restart-btn" type="button">Restart same map</button>
       <button id="report-btn" type="button">Bug report</button>
       <button id="quit-btn" type="button">Quit to menu</button>

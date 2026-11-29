@@ -39,10 +39,12 @@ function loadSettings() {
 }
 
 export class Menu {
-  constructor(root, onStart, sfx) {
+  constructor(root, onStart, sfx, opts = {}) {
     this.root = root;
     this.onStart = onStart;
     this.sfx = sfx;
+    this.style = opts.style || 'pixel';
+    this.onStyle = opts.onStyle || (() => {});
     this.settings = loadSettings();
     this.build();
   }
@@ -56,15 +58,9 @@ export class Menu {
     this.root.textContent = '';
     const form = el('form', { class: 'panel menu', autocomplete: 'off' });
 
-    const logo = el('canvas', { class: 'logo', 'aria-label': 'Artillery Duel' });
-    const title = 'ARTILLERY DUEL', sc = 4;
-    logo.width = textWidth(title, sc) + 8;
-    logo.height = 7 * sc + 8;
-    const lctx = logo.getContext('2d');
-    lctx.imageSmoothingEnabled = false;
-    drawText(lctx, title, 4, 6, '#7a1e14', sc);
-    drawText(lctx, title, 2, 2, '#ffd24a', sc);
-    form.append(logo);
+    this.logo = el('canvas', { class: 'logo', 'aria-label': 'Artillery Duel' });
+    this.drawLogo();
+    form.append(this.logo);
     form.append(el('div', { class: 'sub', text: `Turn-based artillery for 2-4 players · v${VERSION} · playtest build` }));
 
     const quick = el('div', { class: 'quick' });
@@ -151,6 +147,9 @@ export class Menu {
     opt('Ammo', this.f.ammo);
     opt('Turn timer', this.f.turnTime);
     opt('Map seed', this.f.seedText);
+    this.f.style = select('style', [['pixel', 'Pixel art'], ['crt', 'War Games (CRT)']], this.style);
+    this.f.style.addEventListener('change', () => this.onStyle(this.f.style.value));
+    opt('Graphics', this.f.style);
     form.append(opts);
 
     this.error = el('p', { class: 'error', role: 'alert' });
@@ -162,7 +161,7 @@ export class Menu {
     const keys = [
       ['← / →', 'Aim (hold Shift for fine adjust)'], ['↑ / ↓', 'Power'], ['Space / Enter', 'Fire'],
       ['A / D', 'Drive a rover (uses fuel)'], ['Tab', 'Switch to your next unit'], ['Q / E or 1–9', 'Choose weapon'],
-      ['P / Esc', 'Pause, bug report, quit'], ['M', 'Sound on / off'], ['H', 'Help overlay'],
+      ['P / Esc', 'Pause, bug report, quit'], ['M', 'Sound on / off'], ['G', 'Graphics: Pixel art / War Games'], ['H', 'Help overlay'],
     ];
     const kt = el('table', { class: 'keys' });
     for (const [k, v] of keys) kt.append(el('tr', {}, el('td', {}, el('kbd', { text: k })), el('td', { text: v })));
@@ -180,6 +179,24 @@ export class Menu {
     });
     form.addEventListener('click', e => { if (e.target.tagName === 'BUTTON') this.sfx?.ensure(); });
     this.root.append(form);
+  }
+
+  drawLogo() {
+    const title = 'ARTILLERY DUEL', sc = 4, logo = this.logo;
+    logo.width = textWidth(title, sc) + 8;
+    logo.height = 7 * sc + 8;
+    const lctx = logo.getContext('2d');
+    lctx.imageSmoothingEnabled = false;
+    const crt = this.style === 'crt';
+    drawText(lctx, title, 4, 6, crt ? '#0f4a1c' : '#7a1e14', sc);
+    drawText(lctx, title, 2, 2, crt ? '#6dff8f' : '#ffd24a', sc);
+  }
+
+  // Called when the style changes from anywhere (menu, G key, pause menu).
+  setStyle(style) {
+    this.style = style;
+    if (this.f?.style) this.f.style.value = style;
+    if (this.logo) this.drawLogo();
   }
 
   read() {

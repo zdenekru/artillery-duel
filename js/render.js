@@ -34,6 +34,17 @@ function fillCircle(ctx, cx, cy, r) {
   }
 }
 
+// Pixel circle outline; dash > 0 skips every other run of `dash` pixels.
+function strokeCircle(ctx, cx, cy, r, dash = 0) {
+  const R = Math.max(1, Math.round(r));
+  const n = Math.max(12, Math.round(R * 6.3));
+  for (let i = 0; i < n; i++) {
+    if (dash && Math.floor(i / dash) % 2) continue;
+    const a = i / n * Math.PI * 2;
+    ctx.fillRect(Math.round(cx + Math.cos(a) * R), Math.round(cy + Math.sin(a) * R), 1, 1);
+  }
+}
+
 const EXPLOSION_COLORS = ['#ffffff', '#fff3a0', '#ffc040', '#ff7a20', '#c83018'];
 
 export class Renderer {
@@ -46,8 +57,23 @@ export class Renderer {
     this.timg = this.tctx.createImageData(W, H);
     this.spriteCache = new Map();
     this.game = null;
+    // 'pixel' = colour pixel art, 'crt' = green vector-monitor look.
+    this.style = 'pixel';
+    this.prev = makeCanvas(W, H);          // last frame, for phosphor afterglow
+    this.b1 = makeCanvas(W / 2, H / 2);    // bloom buffers
+    this.b2 = makeCanvas(W / 4, H / 4);
     this.reset();
   }
+
+  setStyle(style) {
+    style = style === 'crt' ? 'crt' : 'pixel';
+    if (style === this.style) return;
+    this.style = style;
+    this.terrainRef = null;                // rebuild sky + terrain in the new style
+    this.prev.getContext('2d').clearRect(0, 0, W, H);
+  }
+
+  get crt() { return this.style === 'crt'; }
 
   reset() {
     this.effects = [];
@@ -79,6 +105,7 @@ export class Renderer {
     }
     const range = t.takeRenderRange();
     if (!range) return;
+    if (this.crt) return this.syncTerrainCRT(t, range);
     const [x0, x1] = range;
     const d = this.timg.data, mask = t.mask, col = t.col, pal = this.palette;
     for (let y = 0; y < H; y++) {
@@ -94,7 +121,30 @@ export class Renderer {
     this.tctx.putImageData(this.timg, 0, 0, x0, 0, x1 - x0 + 1, H);
   }
 
+  // Vector-monitor terrain: bright outline, faint dashed contour lines inside.
+  // Drawn in greys; the final CRT pass tints everything green.
+  syncTerrainCRT(t, [x0, x1]) {
+    x0 = Math.max(0, x0 - 1);
+    x1 = Math.min(W - 1, x1 + 1);
+    const d = this.timg.data, mask = t.mask;
+    const solid = (x, y) => x < 0 || x >= W || y >= H || (y >= 0 && mask[y * W + x] === 1);
+    for (let y = 0; y < H; y++) {
+      let i = y * W + x0;
+      for (let x = x0; x <= x1; x++, i++) {
+        const o = i * 4;
+        if (!mask[i]) { d[o + 3] = 0; continue; }
+        let v = 0;
+        if (!solid(x - 1, y) || !solid(x + 1, y) || !solid(x, y - 1) || !solid(x, y + 1)) v = 235;
+        else if (y % 9 === 0 && (x >> 2) % 2 === 0) v = 60;
+        d[o] = d[o + 1] = d[o + 2] = v;
+        d[o + 3] = 255;
+      }
+    }
+    this.tctx.putImageData(this.timg, 0, 0, x0, 0, x1 - x0 + 1, H);
+  }
+
   buildBackground(th, seed) {
+    if (this.crt) return this.buildBackgroundCRT(seed);
     const ctx = this.bg.getContext('2d');
     const img = ctx.createImageData(W, H);
     const d = img.data;
@@ -136,6 +186,28 @@ export class Renderer {
       }
     }
     ctx.putImageData(img, 0, 0);
+  }
+
+  buildBackgroundCRT(seed) {
+    const ctx = this.bg.getContext('2d');
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, W, H);
+    const rng = makeRng(seed || 1);
+    // Distant ridgelines as dashed vector lines, like a plotted drawing.
+    const layers = [[0.42, 38, '#3a3a3a', 6], [0.55, 30, '#555555', 4]];
+    for (const [base, amp, color, dash] of layers) {
+      const ph = [rng() * 6.28, rng() * 6.28, rng() * 6.28];
+      ctx.fillStyle = color;
+      let prev = null;
+      for (let x = 0; x < W; x++) {
+        const y = Math.round(H * base - amp * (0.5 * Math.sin(x * 0.011 + ph[0]) + 0.3 * Math.sin(x * 0.027 + ph[1]) + 0.2 * Math.sin(x * 0.061 + ph[2])));
+        if ((x % (dash * 2)) < dash) {
+          const a = prev ?? y;
+          ctx.fillRect(x, Math.min(a, y), 1, Math.abs(a - y) + 1);
+        }
+        prev = y;
+      }
+    }
   }
 
   // ------------------------------------------------------------ events
@@ -251,6 +323,7 @@ export class Renderer {
     c = makeCanvas(def.w, def.h);
     const ctx = c.getContext('2d');
     let pal;
+    if (mode.startsWith('crt')) return this.crtSprite(def, mode, key);
     if (mode === 'wreck') pal = { a: '#5a5a5e', b: '#444448', c: '#2e2e32', k: '#18181c', t: '#333338', s: '#3d3d42' };
     else if (mode === 'flash') pal = { a: '#ffffff', b: '#ffffff', c: '#e0e0e0', k: '#16161e', t: '#ffffff', s: '#ffffff' };
     else pal = { a: mix(color, '#ffffff', 0.38), b: color, c: mix(color, '#000000', 0.42), k: '#16161e', t: '#5e5e6c', s: '#80808c' };
@@ -266,37 +339,69 @@ export class Renderer {
     return c;
   }
 
+  // Outline-only sprite for the CRT look: bright edges, dim body.
+  crtSprite(def, mode, key) {
+    const c = makeCanvas(def.w, def.h);
+    const ctx = c.getContext('2d');
+    const on = (x, y) => y >= 0 && y < def.h && x >= 0 && x < def.w && def.sprite[y][x] !== '.';
+    for (let y = 0; y < def.h; y++) {
+      for (let x = 0; x < def.w; x++) {
+        if (!on(x, y)) continue;
+        const edge = !on(x - 1, y) || !on(x + 1, y) || !on(x, y - 1) || !on(x, y + 1);
+        let v;
+        if (mode === 'crt-flash') v = 255;
+        else if (mode === 'crt-wreck') v = edge && (x + y) % 2 === 0 ? 110 : 0;
+        else v = edge ? 255 : 70;
+        if (!v) continue;
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    this.spriteCache.set(key, c);
+    return c;
+  }
+
   drawUnit(ctx, u, isActive) {
     const g = this.game, def = u.def, p = g.players[u.player];
     const left = u.x - (def.w - 1) / 2, top = u.y - def.h;
     if (u.alive) {
       const px = u.x, py = u.y - def.pivotY, rad = u.angle * Math.PI / 180;
-      ctx.fillStyle = mix(p.color, '#000000', 0.55);
+      ctx.fillStyle = this.crt ? '#ffffff' : mix(p.color, '#000000', 0.55);
       for (let i = 1; i <= def.barrel; i++) {
         ctx.fillRect(Math.round(px + Math.cos(rad) * i), Math.round(py - Math.sin(rad) * i), 1, 1);
       }
       ctx.fillStyle = '#e8e8f0';
       ctx.fillRect(Math.round(px + Math.cos(rad) * def.barrel), Math.round(py - Math.sin(rad) * def.barrel), 1, 1);
     }
-    const mode = !u.alive ? 'wreck' : (u.flashT > 0 && Math.floor(this.time * 30) % 2 === 0 ? 'flash' : 'normal');
+    let mode = !u.alive ? 'wreck' : (u.flashT > 0 && Math.floor(this.time * 30) % 2 === 0 ? 'flash' : 'normal');
+    if (this.crt) mode = mode === 'normal' ? 'crt' : 'crt-' + mode;
     ctx.drawImage(this.sprite(def, p.color, mode), left, top);
     if (!u.alive) {
       if (Math.random() < 0.05) this.particles.push({ x: u.x + (Math.random() - 0.5) * 6, y: top, vx: 2, vy: -12, life: 1.2, color: '#4a4a50', kind: 'smoke' });
       return;
     }
-    // Health bar.
-    const bw = def.w + 2, bx = left - 1, by = top - 4;
+    // Health bar sits just below the unit so it never hides the barrel.
+    const bw = def.w + 2, bx = left - 1, by = u.y + 1;
+    const frac = Math.max(0, u.hp / u.maxHp);
     ctx.fillStyle = '#000000';
     ctx.fillRect(bx, by, bw, 3);
-    const frac = Math.max(0, u.hp / u.maxHp);
-    ctx.fillStyle = frac > 0.6 ? '#4ee05a' : frac > 0.3 ? '#f0d030' : '#ff4a3a';
+    if (this.crt) {
+      ctx.fillStyle = '#9a9a9a';
+      ctx.fillRect(bx, by, bw, 1);
+      ctx.fillRect(bx, by + 2, bw, 1);
+      ctx.fillStyle = '#ffffff';
+    } else {
+      ctx.fillStyle = frac > 0.6 ? '#4ee05a' : frac > 0.3 ? '#f0d030' : '#ff4a3a';
+    }
     ctx.fillRect(bx + 1, by + 1, Math.max(1, Math.round((bw - 2) * frac)), 1);
+    // Monochrome has no team colours, so label units with the player number.
+    if (this.crt) drawText(ctx, String(u.player + 1), bx - 7, by - 2, '#c8c8c8');
     if (isActive && Math.floor(this.time * 3) % 2 === 0) {
       ctx.fillStyle = '#ffffff';
-      const ay = by - 6;
-      ctx.fillRect(u.x - 2, ay, 5, 1);
+      const ay = by + 4;
+      ctx.fillRect(u.x, ay, 1, 1);
       ctx.fillRect(u.x - 1, ay + 1, 3, 1);
-      ctx.fillRect(u.x, ay + 2, 1, 1);
+      ctx.fillRect(u.x - 2, ay + 2, 5, 1);
     }
   }
 
@@ -356,10 +461,18 @@ export class Renderer {
         const R = e.r * grow;
         const ci = Math.min(EXPLOSION_COLORS.length - 1, Math.floor(p * EXPLOSION_COLORS.length));
         ctx.globalAlpha = p > 0.6 ? 1 - (p - 0.6) / 0.4 : 1;
-        ctx.fillStyle = EXPLOSION_COLORS[Math.min(EXPLOSION_COLORS.length - 1, ci + 1)];
-        fillCircle(ctx, e.x, e.y, R);
-        ctx.fillStyle = EXPLOSION_COLORS[ci];
-        fillCircle(ctx, e.x, e.y, R * 0.6);
+        if (this.crt) {
+          ctx.fillStyle = '#ffffff';
+          strokeCircle(ctx, e.x, e.y, R);
+          ctx.fillStyle = '#a0a0a0';
+          strokeCircle(ctx, e.x, e.y, R * 0.6, 2);
+          if (p < 0.15) fillCircle(ctx, e.x, e.y, R * 0.3);
+        } else {
+          ctx.fillStyle = EXPLOSION_COLORS[Math.min(EXPLOSION_COLORS.length - 1, ci + 1)];
+          fillCircle(ctx, e.x, e.y, R);
+          ctx.fillStyle = EXPLOSION_COLORS[ci];
+          fillCircle(ctx, e.x, e.y, R * 0.6);
+        }
         ctx.globalAlpha = 1;
       } else if (e.kind === 'flash') {
         ctx.fillStyle = '#ffffff';
@@ -406,6 +519,40 @@ export class Renderer {
     if (g.phase === 'roundOver' || g.phase === 'gameOver') this.drawStandings(ctx, g, view);
     if (view.help) this.drawHelp(ctx);
     if (view.debug) this.drawDebug(ctx, view.debugLines || []);
+    if (this.crt) this.crtPass(ctx);
+  }
+
+  // Turn the finished frame into green phosphor: monochrome tint, afterglow
+  // of the previous frame, then a soft bloom. All done with canvas
+  // compositing, so it costs almost nothing.
+  crtPass(ctx) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'saturation';
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = '#3dff72';
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighten';
+    ctx.globalAlpha = 0.5;
+    ctx.drawImage(this.prev, 0, 0);
+    const pctx = this.prev.getContext('2d');
+    pctx.clearRect(0, 0, W, H);
+    pctx.drawImage(this.canvas, 0, 0);
+    const c1 = this.b1.getContext('2d'), c2 = this.b2.getContext('2d');
+    c1.imageSmoothingEnabled = c2.imageSmoothingEnabled = true;
+    c1.clearRect(0, 0, W / 2, H / 2);
+    c1.drawImage(this.canvas, 0, 0, W / 2, H / 2);
+    c2.clearRect(0, 0, W / 4, H / 4);
+    c2.drawImage(this.b1, 0, 0, W / 4, H / 4);
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.35;
+    ctx.drawImage(this.b1, 0, 0, W, H);
+    ctx.globalAlpha = 0.3;
+    ctx.drawImage(this.b2, 0, 0, W, H);
+    ctx.restore();
+    ctx.imageSmoothingEnabled = false;
   }
 
   drawTrajectory(ctx, g, u) {
@@ -478,8 +625,8 @@ export class Renderer {
       const alive = p.units.filter(u => u.alive).length;
       const isCur = i === g.cur && (g.phase === 'aim' || g.phase === 'resolve');
       if (isCur) drawText(ctx, '>', x, H - 8, '#ffffff');
-      ctx.fillStyle = p.color;
-      ctx.fillRect(x + 7, H - 7, 5, 5);
+      if (this.crt) drawText(ctx, String(i + 1), x + 7, H - 8, '#ffffff');
+      else { ctx.fillStyle = p.color; ctx.fillRect(x + 7, H - 7, 5, 5); }
       const col = alive ? '#e8e8f0' : '#55556a';
       drawText(ctx, `${p.name.slice(0, 9)} ${alive}/${p.units.length} W${p.roundWins}`, x + 15, H - 8, col);
     });
@@ -535,6 +682,7 @@ export class Renderer {
       ['Q / E  OR  1-9', 'CHOOSE WEAPON'],
       ['P / ESC', 'PAUSE + BUG REPORT'],
       ['M', 'SOUND ON/OFF'],
+      ['G', 'GRAPHICS: PIXEL ART / WAR GAMES'],
       ['H', 'THIS HELP'],
     ];
     const w = 430, h = 40 + lines.length * 11 + 16 + WEAPONS.length * 10, x = (W - w) / 2, y = 22;

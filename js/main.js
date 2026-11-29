@@ -6,6 +6,7 @@
 //   ?demo=1      start an all-CPU 4-player game immediately
 //   ?speed=4     run the simulation faster
 //   ?seed=1234   force a map seed for the next game
+//   ?style=crt   force the green "War Games" look (or ?style=pixel)
 //   ?warp=30     with ?demo=1: fast-forward 30 s of game time on load
 
 import { VERSION, W, H, DT, WEAPONS } from './config.js';
@@ -100,7 +101,29 @@ function quitToMenu() {
   startAttract();
 }
 
-const menu = new Menu($('menu'), startGame, sfx);
+// ------------------------------------------------------------------ graphics style
+
+function loadStyle() {
+  const p = params.get('style');
+  if (p === 'crt' || p === 'pixel') return p;
+  try { return localStorage.getItem('artilleryDuel.style') === 'crt' ? 'crt' : 'pixel'; } catch { return 'pixel'; }
+}
+
+function applyStyle(style) {
+  style = style === 'crt' ? 'crt' : 'pixel';
+  renderer.setStyle(style);
+  document.documentElement.classList.toggle('crt', style === 'crt');
+  menu.setStyle(style);
+  $('style-btn').textContent = style === 'crt' ? 'Graphics: War Games' : 'Graphics: Pixel art';
+  try { localStorage.setItem('artilleryDuel.style', style); } catch { /* ignore */ }
+}
+
+function toggleStyle() {
+  applyStyle(renderer.style === 'crt' ? 'pixel' : 'crt');
+}
+
+const menu = new Menu($('menu'), startGame, sfx, { style: loadStyle(), onStyle: applyStyle });
+applyStyle(loadStyle());
 
 // ------------------------------------------------------------------ input
 
@@ -115,6 +138,7 @@ input.onPress = (code, e) => {
   if (code === 'KeyH') { S.help = !S.help; return true; }
   if (code === 'KeyM') { sfx.toggleMute(); renderer.banner(sfx.muted ? 'SOUND OFF' : 'SOUND ON', '#9a9ab8', 1, 1); return true; }
   if (code === 'F3') { S.debug = !S.debug; return true; }
+  if (code === 'KeyG') { toggleStyle(); return true; }
   if (g.phase === 'roundOver' && (code === 'Space' || code === 'Enter')) { g.continueRound(); return true; }
   if (g.phase === 'gameOver' && (code === 'Space' || code === 'Enter')) { quitToMenu(); return true; }
 
@@ -221,6 +245,7 @@ $('help-btn').addEventListener('click', () => { S.help = !S.help; togglePause(fa
 $('mute-btn').addEventListener('click', () => { sfx.toggleMute(); $('mute-btn').textContent = sfx.muted ? 'Sound: off' : 'Sound: on'; });
 $('restart-btn').addEventListener('click', () => { const s = S.game.settings; startGame({ ...menu.settings, seedText: String(s.seed) }); });
 $('quit-btn').addEventListener('click', quitToMenu);
+$('style-btn').addEventListener('click', toggleStyle);
 $('report-btn').addEventListener('click', () => {
   $('report-box').hidden = false;
   $('report-text').value = buildReport();

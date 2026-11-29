@@ -29,6 +29,8 @@ html, body {
   justify-content: center;
 }
 
+#screen-wrap { position: relative; }
+
 #screen {
   display: block;
   background: #000;
@@ -36,6 +38,55 @@ html, body {
   image-rendering: crisp-edges;
   touch-action: none;
 }
+
+/* ---------- "War Games" green CRT look ---------- */
+
+.crt-glass { display: none; }
+
+.crt #screen { image-rendering: auto; }
+
+.crt .crt-glass {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* one dark scanline per game pixel row, plus a vignette and glass glare */
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(180, 255, 200, 0.06), transparent 40%),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%),
+    repeating-linear-gradient(to bottom, transparent 0, transparent 50%, rgba(0, 0, 0, 0.32) 50%, rgba(0, 0, 0, 0.32) 100%);
+  background-size: 100% 100%, 100% 100%, 100% calc(100% / 360);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.8);
+  animation: crt-flicker 4s infinite steps(1);
+}
+
+@keyframes crt-flicker {
+  0%, 100% { opacity: 1; }
+  48% { opacity: 0.94; }
+  50% { opacity: 1; }
+  77% { opacity: 0.97; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crt .crt-glass { animation: none; }
+}
+
+.crt {
+  --bg: #000000;
+  --panel: rgba(0, 8, 2, 0.94);
+  --line: #1d6a30;
+  --text: #6dff8f;
+  --dim: #2fa04c;
+  --accent: #9dffb4;
+  --danger: #c8ffd6;
+  --btn: #021a08;
+  --btn-hover: #063414;
+}
+.crt body { text-shadow: 0 0 4px rgba(80, 255, 130, 0.55); }
+.crt button.big { color: #001a06; background: #5dff84; border-color: #b8ffc9; text-shadow: none; }
+.crt button.big:hover, .crt button.big:focus-visible { background: #8dffa8; }
+.crt .swatch { filter: grayscale(1) brightness(1.4) sepia(1) hue-rotate(70deg) saturate(4); }
+.crt .version { color: #145a24; }
 
 .overlay {
   position: fixed;
