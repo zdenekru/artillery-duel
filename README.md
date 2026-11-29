@@ -7,8 +7,7 @@ external assets. Graphics and sounds are generated in code.
 **Play:** <https://zdenekru.github.io/artillery-duel/>
 
 Deployed with GitHub Pages straight from the `main` branch (no build step;
-`.nojekyll` makes Pages serve the files as they are). The page carries
-`noindex` while the game is in playtesting.
+`.nojekyll` makes Pages serve the files as they are).
 
 Two graphics modes: *Pixel art* and *War Games* (green monochrome CRT). Switch
 in the menu, with `G` in game, or with `?style=crt` / `?style=pixel`.
