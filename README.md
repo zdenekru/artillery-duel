@@ -56,6 +56,10 @@ pop up an error dialog with the same report.
 | `js/font.js`    | 5x7 bitmap font |
 | `js/audio.js`   | WebAudio sound effects |
 | `js/menu.js`    | Setup screen |
+| `js/touch.js`   | Phone/tablet controls: touch buttons, drag to aim, pinch to zoom |
+| `js/camera.js`  | Zoom + pan of the game view |
+| `js/analytics.js` | Anonymous play statistics (GoatCounter) |
+| `fonts/`        | Self-hosted pixel fonts (SIL Open Font License) |
 | `js/main.js`    | Main loop, input, pause, bug reports |
 | `tests/`        | Headless logic tests |
 | `tools/`        | Local server and test runner scripts |

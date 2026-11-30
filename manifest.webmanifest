@@ -1,0 +1,10 @@
+{
+  "name": "Artillery Duel",
+  "short_name": "Artillery",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#07070d",
+  "theme_color": "#07070d"
+}

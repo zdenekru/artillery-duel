@@ -48,8 +48,12 @@ const S = {
 
 function resize() {
   const app = $('app'), cs = getComputedStyle(app), bar = $('touch');
-  const sw = app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  const sh = app.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - (bar.hidden ? 0 : bar.offsetHeight);
+  // Touch buttons sit either in side columns (landscape) or in a bar below (portrait).
+  const sides = !bar.hidden && getComputedStyle(bar).display === 'contents';
+  const side = sides ? 2 * (parseFloat(cs.getPropertyValue('--side')) || 0) : 0;
+  const below = !bar.hidden && !sides ? bar.offsetHeight : 0;
+  const sw = app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - side;
+  const sh = app.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - below;
   let s = Math.min(sw / W, sh / H);
   if (s >= 2) s = Math.floor(s * 2) / 2;   // crisp-ish scaling on big screens
   canvas.style.width = `${Math.floor(W * s)}px`;
@@ -65,7 +69,9 @@ const touch = new TouchControls({
   canvas,
   input,
   sfx,
+  renderer,
   getGame: () => S.game,
+  canView: () => S.mode === 'play' && !S.paused && !S.help && $('error').hidden,
   canAim: () => S.mode === 'play' && !S.paused && !S.help && $('error').hidden && isHumanTurn(S.game),
   onLayout: resize,
 });
@@ -80,6 +86,7 @@ function newGame(settings) {
 }
 
 function startGame(settings) {
+  if (touch.active) touch.enterFullscreen();   // needs the Start tap (a user gesture)
   const seedParam = params.get('seed');
   const s = { ...settings, seed: seedFromString(settings.seedText || seedParam || '') };
   S.game = newGame(s);

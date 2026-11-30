@@ -6,7 +6,7 @@ import { drawText, textWidth } from './font.js';
 const KEY = 'artilleryDuel.settings.v1';
 
 const CONTROL_OPTIONS = [
-  ['off', 'Off'], ['human', 'Human'], ['easy', 'CPU Easy'], ['normal', 'CPU Normal'], ['hard', 'CPU Hard'],
+  ['human', 'Human'], ['easy', 'CPU Easy'], ['normal', 'CPU Normal'], ['hard', 'CPU Hard'],
 ];
 
 function el(tag, attrs = {}, ...children) {
@@ -63,36 +63,29 @@ export class Menu {
     form.append(this.logo);
     form.append(el('div', { class: 'sub', text: `Turn-based artillery for 2-4 players · v${VERSION} · playtest build` }));
 
-    const quick = el('div', { class: 'quick' });
-    for (const [id, label] of [['ai1', '1 vs 1 CPU'], ['ai3', '1 vs 3 CPU'], ['hot2', 'Hot-seat 2P'], ['hot4', 'Hot-seat 4P'], ['watch', 'Watch CPUs']]) {
-      const b = el('button', { type: 'button', text: label });
-      b.addEventListener('click', () => this.quick(id));
-      quick.append(b);
-    }
-    form.append(quick);
-
-    // Players table
+    // Players table: players 1-2 always, 3-4 added with "Add player".
     const table = el('table', { class: 'players' });
     table.append(el('thead', {}, el('tr', {},
-      ...['#', 'Name', 'Colour', 'Control', 'Units', 'Rovers'].map(t => el('th', { text: t })))));
+      ...['#', 'Name', 'Control', 'Colour', 'Units', 'Rovers', ''].map(t => el('th', { text: t })))));
     const tbody = el('tbody');
     this.rows = s.players.map((p, i) => {
-      const ctrlVal = p.control === 'ai' ? p.level : p.control;
-      const opts = i < 2 ? CONTROL_OPTIONS.filter(o => o[0] !== 'off') : CONTROL_OPTIONS;
+      const ctrlVal = p.control === 'ai' ? p.level : p.control === 'off' ? 'normal' : p.control;
       const name = el('input', { name: 'name', maxlength: '12', value: p.name, 'aria-label': `Player ${i + 1} name` });
       const color = select('color', PLAYER_COLORS.map(c => [c.hex, c.name]), p.color);
-      const control = select('control', opts, ctrlVal);
+      const control = select('control', CONTROL_OPTIONS, ctrlVal);
       const units = select('units', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], p.units);
       const mobile = select('mobile', [], 0);
       const swatch = el('span', { class: 'swatch' });
+      const remove = i < 2 ? null : el('button', { type: 'button', class: 'remove', text: '✕', 'aria-label': `Remove player ${i + 1}` });
       const tr = el('tr', {},
         el('td', { text: String(i + 1) }),
         el('td', {}, name),
-        el('td', {}, swatch, color),
         el('td', {}, control),
+        el('td', {}, swatch, color),
         el('td', {}, units),
-        el('td', {}, mobile));
-      const row = { tr, name, color, control, units, mobile, swatch, prevColor: p.color };
+        el('td', {}, mobile),
+        el('td', {}, remove));
+      const row = { tr, name, color, control, units, mobile, swatch, prevColor: p.color, shown: i < 2 || p.control !== 'off' };
       const fillMobile = keep => {
         const n = Number(units.value);
         const cur = Math.min(n, Number(keep));
@@ -107,7 +100,8 @@ export class Menu {
       units.addEventListener('change', () => fillMobile(mobile.value));
       const paint = () => {
         swatch.style.background = color.value;
-        tr.classList.toggle('off', control.value === 'off');
+        tr.hidden = !row.shown;
+        this.paintAdd?.();
       };
       color.addEventListener('change', () => {
         // Keep colours unique: swap with whoever had the new colour.
@@ -116,17 +110,40 @@ export class Menu {
         row.prevColor = color.value;
         paint();
       });
-      control.addEventListener('change', paint);
+      remove?.addEventListener('click', () => { row.shown = false; paint(); });
       row.paint = paint;
-      paint();
       tbody.append(tr);
       return row;
     });
     table.append(tbody);
     form.append(el('div', { class: 'table-wrap' }, table));
-    form.append(el('p', { class: 'hint', text: 'Rovers can drive (A/D) but have 100 HP. Forts cannot move but have 120 HP and armour.' }));
 
-    // Game options
+    const add = el('button', { type: 'button', class: 'add', text: '+ Add player' });
+    add.addEventListener('click', () => {
+      const row = this.rows.find(r => !r.shown);
+      if (!row) return;
+      row.shown = true;
+      row.paint();
+      row.name.focus();
+    });
+    this.paintAdd = () => { add.hidden = this.rows.every(r => r.shown); };
+    this.rows.forEach(r => r.paint());
+    form.append(add);
+    form.append(el('p', { class: 'hint', text: 'Rovers can drive but have 100 HP. Forts cannot move but have 120 HP and armour.' }));
+
+    // Graphics: two-way switch, always visible.
+    const gfx = el('div', { class: 'switch', role: 'radiogroup', 'aria-label': 'Graphics' });
+    this.styleRadios = {};
+    for (const [v, label] of [['pixel', 'Pixel art'], ['crt', 'War Games']]) {
+      const r = el('input', { type: 'radio', name: 'style', value: v, id: `style-${v}` });
+      r.checked = this.style === v;
+      r.addEventListener('change', () => { if (r.checked) this.onStyle(v); });
+      this.styleRadios[v] = r;
+      gfx.append(r, el('label', { for: `style-${v}`, text: label }));
+    }
+    form.append(el('div', { class: 'gfx' }, el('span', { class: 'gfx-label', text: 'Graphics' }), gfx));
+
+    // Everything else folds away under "Settings".
     const opts = el('div', { class: 'opts' });
     const opt = (label, node) => opts.append(el('label', {}, el('span', { text: label }), node));
     this.f = {
@@ -147,10 +164,7 @@ export class Menu {
     opt('Ammo', this.f.ammo);
     opt('Turn timer', this.f.turnTime);
     opt('Map seed', this.f.seedText);
-    this.f.style = select('style', [['pixel', 'Pixel art'], ['crt', 'War Games (CRT)']], this.style);
-    this.f.style.addEventListener('change', () => this.onStyle(this.f.style.value));
-    opt('Graphics', this.f.style);
-    form.append(opts);
+    form.append(el('details', { class: 'settings' }, el('summary', { text: 'Settings' }), opts));
 
     this.error = el('p', { class: 'error', role: 'alert' });
     form.append(this.error);
@@ -166,7 +180,7 @@ export class Menu {
     const kt = el('table', { class: 'keys' });
     for (const [k, v] of keys) kt.append(el('tr', {}, el('td', {}, el('kbd', { text: k })), el('td', { text: v })));
     how.append(kt);
-    how.append(el('p', { text: 'On a phone or tablet: drag on the game screen to aim (direction = angle, distance from your unit = power), then tap FIRE. The buttons below the screen fine-tune angle and power, drive, switch unit and weapon. Tap one of your units to select it.' }));
+    how.append(el('p', { text: 'On a phone or tablet: drag on the game screen to aim (direction = angle, distance from your unit = power), then tap FIRE. The buttons below the screen fine-tune angle and power, drive, switch unit and weapon. Tap one of your units to select it. Pinch with two fingers to zoom in and out and to move around the map.' }));
     const wl = el('table', { class: 'keys' });
     WEAPONS.forEach((w, i) => wl.append(el('tr', {}, el('td', { text: `${i + 1}. ${w.name}` }), el('td', { text: w.desc }))));
     how.append(el('h3', { text: 'Weapons' }), wl);
@@ -196,13 +210,13 @@ export class Menu {
   // Called when the style changes from anywhere (menu, G key, pause menu).
   setStyle(style) {
     this.style = style;
-    if (this.f?.style) this.f.style.value = style;
+    if (this.styleRadios?.[style]) this.styleRadios[style].checked = true;
     if (this.logo) this.drawLogo();
   }
 
   read() {
     const players = this.rows.map(r => {
-      const c = r.control.value;
+      const c = r.shown ? r.control.value : 'off';
       return {
         name: r.name.value.trim() || 'Player',
         color: r.color.value,
@@ -238,9 +252,11 @@ export class Menu {
   }
 
   quick(id) {
+    // Preset line-ups (used by ?demo=1).
     const set = (i, control, name) => {
       const r = this.rows[i];
-      r.control.value = control;
+      r.shown = control !== 'off';
+      if (r.shown) r.control.value = control;
       if (name) r.name.value = name;
       r.paint();
     };

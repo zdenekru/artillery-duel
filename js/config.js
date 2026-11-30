@@ -1,6 +1,6 @@
 // Artillery Duel - shared constants and data tables.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 
 // Logical screen / world size in pixels. The canvas is scaled up with CSS.
 export const W = 640;

@@ -4,6 +4,7 @@
 import { W, H, AIM_RANGE, THEMES, WEAPONS, WEAPON_BY_ID } from './config.js';
 import { drawText, drawTextCentered, textWidth } from './font.js';
 import { makeRng } from './rng.js';
+import { Camera } from './camera.js';
 
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 
@@ -62,6 +63,10 @@ export class Renderer {
     this.prev = makeCanvas(W, H);          // last frame, for phosphor afterglow
     this.b1 = makeCanvas(W / 2, H / 2);    // bloom buffers
     this.b2 = makeCanvas(W / 4, H / 4);
+    this.world = makeCanvas(W, H);         // world drawn here when zoomed in
+    this.wctx = this.world.getContext('2d');
+    this.camera = new Camera();
+    this.cameraHeld = false;               // a finger is on the screen: don't auto-follow
     this.reset();
   }
 
@@ -88,6 +93,7 @@ export class Renderer {
   setGame(g) {
     this.game = g;
     this.reset();
+    this.camera.reset();
   }
 
   // ------------------------------------------------------------ terrain + sky
@@ -228,6 +234,7 @@ export class Renderer {
         break;
       case 'turn':
         this.banner(`${e.player.name}'S TURN`, e.player.color, 1.3, 2);
+        if (!this.cameraHeld) this.camera.follow(e.unit.x, e.unit.y - 20);
         break;
       case 'fire': {
         const col = e.weapon.color;
@@ -289,6 +296,10 @@ export class Renderer {
 
   update(dt) {
     this.time += dt;
+    // Zoomed in: keep the shell in view while it flies (unless a finger is on the screen).
+    const shot = this.game?.projectiles[0];
+    if (shot && !this.cameraHeld) this.camera.follow(shot.x, Math.max(shot.y, 0));
+    this.camera.update(dt);
     this.shake = Math.max(0, this.shake - dt * 18);
     for (const e of this.effects) e.t += dt;
     this.effects = this.effects.filter(e => e.t < e.dur);
@@ -408,12 +419,21 @@ export class Renderer {
   // ------------------------------------------------------------ draw
 
   draw(view = {}) {
-    const ctx = this.ctx, g = this.game;
-    ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, W, H);
+    const out = this.ctx, g = this.game, cam = this.camera;
+    out.imageSmoothingEnabled = false;
+    out.fillStyle = '#000000';
+    out.fillRect(0, 0, W, H);
     if (!g) return;
     this.syncTerrain();
+
+    // Zoomed in: draw the world off-screen, then copy the visible part enlarged.
+    let ctx = out;
+    if (cam.zoomed) {
+      ctx = this.wctx;
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, W, H);
+    }
 
     ctx.save();
     if (this.shake > 0.3) ctx.translate(Math.round((Math.random() * 2 - 1) * this.shake), Math.round((Math.random() * 2 - 1) * this.shake));
@@ -505,6 +525,10 @@ export class Renderer {
       drawTextCentered(ctx, f.text, f.x, Math.round(f.y), f.color, 1, '#000000');
     }
     ctx.restore();
+    if (ctx !== out) {
+      out.drawImage(this.world, cam.x, cam.y, W / cam.z, H / cam.z, 0, 0, W, H);
+      ctx = out;
+    }
 
     if (view.hud !== false) {
       this.drawHUD(ctx, g, view);
@@ -697,6 +721,7 @@ export class Renderer {
       ['DRIVE', 'MOVE A ROVER (USES FUEL)'],
       ['UNIT / TAP UNIT', 'SWITCH TO ANOTHER UNIT'],
       ['WEAPON', 'CHOOSE WEAPON'],
+      ['PINCH', 'ZOOM IN / OUT, 2 FINGERS PAN'],
       ['II', 'PAUSE, SOUND, GRAPHICS, QUIT'],
     ] : [
       ['LEFT / RIGHT', 'AIM (HOLD SHIFT = FINE)'],

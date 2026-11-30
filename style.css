@@ -8,6 +8,11 @@
   --danger: #ff6a5a;
   --btn: #26264a;
   --btn-hover: #34346a;
+  /* Pixel fonts: --head for titles, buttons and labels, --body for text and fields.
+     --k scales all sizes (VT323 in War Games mode runs small). */
+  --head: 'Silkscreen', 'Pixelify Sans', system-ui, sans-serif;
+  --body: 'Pixelify Sans', system-ui, sans-serif;
+  --k: 1;
 }
 
 * { box-sizing: border-box; }
@@ -17,7 +22,7 @@ html, body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font: bold 13px/1.45 "Courier New", ui-monospace, Menlo, Consolas, monospace;
+  font: calc(16px * var(--k))/1.35 var(--body);
   overflow: hidden;
 }
 
@@ -78,6 +83,9 @@ html, body {
 }
 
 .crt {
+  --head: 'VT323', ui-monospace, monospace;
+  --body: 'VT323', ui-monospace, monospace;
+  --k: 1.3;
   --bg: #000000;
   --panel: rgba(0, 8, 2, 0.94);
   --line: #1d6a30;
@@ -123,13 +131,13 @@ html, body {
   image-rendering: pixelated;
 }
 
-.sub, .foot, .hint { color: var(--dim); font-weight: normal; }
+.sub, .foot, .hint { color: var(--dim); }
 .sub { text-align: center; margin: 0 0 12px; }
-.foot { margin: 12px 0 0; font-size: 12px; }
+.foot { margin: 12px 0 0; font-size: calc(14px * var(--k)); }
 .error { color: var(--danger); min-height: 1em; margin: 6px 0; white-space: pre-wrap; word-break: break-word; }
 
-h2 { margin: 0 0 6px; color: var(--accent); text-transform: uppercase; font-size: 18px; }
-h3 { margin: 12px 0 4px; color: var(--accent); text-transform: uppercase; font-size: 13px; }
+h2 { margin: 0 0 6px; color: var(--accent); font: calc(24px * var(--k))/1.2 var(--head); text-transform: uppercase; }
+h3 { margin: 12px 0 4px; color: var(--accent); font: calc(16px * var(--k))/1.2 var(--head); text-transform: uppercase; }
 
 button, select, input, textarea {
   font: inherit;
@@ -141,6 +149,8 @@ button {
   background: var(--btn);
   border: 2px solid var(--line);
   box-shadow: 2px 2px 0 #000;
+  font-family: var(--head);
+  font-size: calc(14px * var(--k));
   text-transform: uppercase;
   cursor: pointer;
 }
@@ -151,7 +161,7 @@ button.big {
   width: 100%;
   margin-top: 6px;
   padding: 10px;
-  font-size: 16px;
+  font-size: calc(24px * var(--k));
   color: #1a1206;
   background: var(--accent);
   border-color: #fff0b0;
@@ -165,22 +175,13 @@ select, input, textarea {
   max-width: 100%;
 }
 select:focus, input:focus, textarea:focus { border-color: var(--accent); outline: none; }
-textarea { width: 100%; font-size: 11px; font-weight: normal; resize: vertical; }
-
-.quick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: center;
-  margin-bottom: 12px;
-}
+textarea { width: 100%; font: calc(13px * var(--k))/1.3 ui-monospace, Menlo, Consolas, monospace; resize: vertical; }
 
 .table-wrap { overflow-x: auto; }
 table.players { width: 100%; border-collapse: collapse; }
-table.players th { text-align: left; color: var(--dim); font-weight: normal; padding: 2px 4px; text-transform: uppercase; font-size: 11px; }
+table.players th { text-align: left; color: var(--dim); padding: 2px 4px; font: calc(12px * var(--k)) var(--head); text-transform: uppercase; }
 table.players td { padding: 3px 4px; white-space: nowrap; }
 table.players input { width: 9.5em; }
-table.players tr.off td:not(:nth-child(4)) { opacity: 0.35; }
 .swatch {
   display: inline-block;
   width: 12px;
@@ -191,6 +192,30 @@ table.players tr.off td:not(:nth-child(4)) { opacity: 0.35; }
   box-shadow: 1px 1px 0 #000;
 }
 
+button.remove { padding: 2px 8px; font-size: calc(12px * var(--k)); box-shadow: none; }
+button.add { display: block; margin: 6px 0 0; }
+button.add[hidden] { display: none; }
+
+/* Graphics: two-way switch (radio buttons styled as one segmented control). */
+.gfx { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 4px; }
+.gfx-label { color: var(--dim); font: calc(12px * var(--k)) var(--head); text-transform: uppercase; }
+.switch { display: inline-flex; border: 2px solid var(--line); box-shadow: 2px 2px 0 #000; }
+.switch input { position: absolute; opacity: 0; pointer-events: none; }
+.switch label {
+  padding: 6px 14px;
+  font: calc(14px * var(--k)) var(--head);
+  text-transform: uppercase;
+  color: var(--dim);
+  background: var(--btn);
+  cursor: pointer;
+}
+.switch label + input + label { border-left: 2px solid var(--line); }
+.switch input:checked + label { color: #1a1206; background: var(--accent); }
+.crt .switch input:checked + label { color: #001a06; background: #5dff84; text-shadow: none; }
+.switch input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -4px; }
+
+details.settings { margin-top: 8px; }
+
 .opts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
@@ -198,12 +223,11 @@ table.players tr.off td:not(:nth-child(4)) { opacity: 0.35; }
   margin: 8px 0 6px;
 }
 .opts label { display: flex; flex-direction: column; gap: 2px; }
-.opts label span { color: var(--dim); font-weight: normal; font-size: 11px; text-transform: uppercase; }
+.opts label span { color: var(--dim); font: calc(12px * var(--k)) var(--head); text-transform: uppercase; }
 
 details { margin-top: 12px; border-top: 2px solid var(--line); padding-top: 8px; }
-summary { cursor: pointer; color: var(--accent); text-transform: uppercase; }
-details p { font-weight: normal; }
-table.keys { border-collapse: collapse; font-weight: normal; }
+summary { cursor: pointer; color: var(--accent); font-family: var(--head); text-transform: uppercase; }
+table.keys { border-collapse: collapse; }
 table.keys td { padding: 2px 10px 2px 0; vertical-align: top; }
 kbd {
   display: inline-block;
@@ -222,7 +246,7 @@ kbd {
   right: 6px;
   bottom: 4px;
   color: #44445a;
-  font-size: 11px;
+  font: calc(12px * var(--k)) var(--head);
   pointer-events: none;
 }
 
@@ -251,23 +275,21 @@ kbd {
   flex-basis: 100%;
   text-align: center;
   color: var(--dim);
-  font-size: 10px;
-  font-weight: normal;
+  font: calc(10px * var(--k))/1.2 var(--head);
   text-transform: uppercase;
-  line-height: 1.2;
 }
 .touch-bar button {
   min-width: 44px;
   height: 40px;
   padding: 0 6px;
-  font-size: 18px;
+  font-size: calc(18px * var(--k));
   line-height: 1;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 .touch-bar button.fire {
   min-width: 84px;
-  font-size: 16px;
+  font-size: calc(18px * var(--k));
   color: #1a1206;
   background: var(--accent);
   border-color: #fff0b0;
@@ -275,8 +297,32 @@ kbd {
 .crt .touch-bar button.fire { color: #001a06; background: #5dff84; border-color: #b8ffc9; text-shadow: none; }
 .touch-bar button.held { background: var(--btn-hover); border-color: var(--accent); }
 
-.rotate-hint { display: none; flex-basis: 100%; margin: 0; text-align: center; color: var(--dim); font-size: 11px; font-weight: normal; }
+.rotate-hint { display: none; flex-basis: 100%; margin: 0; text-align: center; color: var(--dim); font-size: calc(13px * var(--k)); }
 @media (orientation: portrait) { .rotate-hint { display: block; } }
+
+/* Landscape phone: buttons in two columns left and right of the game screen,
+   so the game gets the full screen height. main.js resize() reads --side. */
+@media (orientation: landscape) {
+  :root { --side: 96px; }
+  #app:has(#touch:not([hidden])) {
+    display: grid;
+    grid-template-columns: var(--side) 1fr var(--side);
+    grid-template-rows: repeat(4, 1fr);
+    align-items: center;
+    justify-items: center;
+  }
+  #app:has(#touch:not([hidden])) #screen-wrap { grid-column: 2; grid-row: 1 / -1; }
+  .touch #touch:not([hidden]) { display: contents; }
+  .tgroup.l { grid-column: 1; }
+  .tgroup.r { grid-column: 3; }
+  /* left column sits low, where the thumb is */
+  .tgroup.l:nth-of-type(1) { grid-row: 2; }
+  .tgroup.l:nth-of-type(2) { grid-row: 3; }
+  .tgroup.l:nth-of-type(3) { grid-row: 4; }
+  .tgroup { max-width: var(--side); }
+  .touch-bar button { min-width: 42px; height: 42px; }
+  .touch-bar button.fire { min-width: 88px; height: 48px; }
+}
 
 /* Phones: no zoom-on-focus for form fields, bigger tap targets in the menu. */
 .touch select, .touch input { font-size: 16px; }
@@ -284,3 +330,4 @@ kbd {
 .touch .overlay { padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
 .touch .panel { padding: 12px; }
 .touch .version { display: none; }
+.touch-bar #fs-btn { font-size: calc(12px * var(--k)); padding: 0 4px; }
