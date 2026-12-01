@@ -1,21 +1,23 @@
 // Anonymous play statistics via GoatCounter (https://www.goatcounter.com).
 // No cookies and no personal data, so no consent banner is needed.
 //
-// Setup: create a free GoatCounter site and put its code below
-// (for https://mycode.goatcounter.com the code is 'mycode').
+// One GoatCounter site (https://zdenekru.goatcounter.com) collects stats for
+// all zdenekru.github.io projects, so every event starts with PROJECT/ and
+// page views are counted under this project's path (/artillery-duel/).
 // While the code is empty, nothing is sent.
 //
 // Only the live site is counted: localhost, ?debug=1 and ?demo=1 are ignored.
 //
 // Events show up in the GoatCounter dashboard as paths:
-//   /event/game-start/<mode>     a game was started (mode: vs-cpu, hot-seat, mixed, watch)
-//   /event/game-players/<n>      how many players that game had
-//   /event/round-end             a round was played to the end
-//   /event/game-end/<mode>       a whole game was played to the end
-//   /event/device/<touch|mouse>  which input the player used (once per visit)
+//   artillery-duel/game-start/<mode>     a game was started (mode: vs-cpu, hot-seat, mixed, watch)
+//   artillery-duel/game-players/<n>      how many players that game had
+//   artillery-duel/round-end             a round was played to the end
+//   artillery-duel/game-end/<mode>       a whole game was played to the end
+//   artillery-duel/device/<touch|mouse>  which input the player used (once per visit)
 // Page views (with browser, screen size and country) are counted automatically.
 
-const GOATCOUNTER_CODE = '';
+const GOATCOUNTER_CODE = 'zdenekru';
+const PROJECT = 'artillery-duel';
 
 const params = new URLSearchParams(location.search);
 const enabled = !!GOATCOUNTER_CODE
@@ -26,7 +28,8 @@ const queue = [];
 
 if (enabled) {
   // window.goatcounter must exist before count.js loads to pass settings.
-  window.goatcounter = { no_onload: false };
+  // Count the page without its ?query, so ?touch=1 etc. don't split the stats.
+  window.goatcounter = { path: () => location.pathname };
   const s = document.createElement('script');
   s.async = true;
   s.src = 'https://gc.zgo.at/count.js';
@@ -39,7 +42,7 @@ function flush() {
   const gc = window.goatcounter;
   if (!gc || typeof gc.count !== 'function') return;
   while (queue.length) {
-    const path = queue.shift();
+    const path = `${PROJECT}/${queue.shift()}`;
     try { gc.count({ path, title: path, event: true }); } catch { /* ignore */ }
   }
 }
